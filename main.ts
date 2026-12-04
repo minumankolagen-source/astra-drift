@@ -4,7 +4,7 @@
 // screenshots, and a dossier.json that the bounty scorer reads. The
 // dossier is produced by the kit's vendored buildDossier, so the file
 // the scorer sees is byte-for-byte what that function writes.
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, chmodSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError } from './vendor/makefun-game.ts';
@@ -17,6 +17,23 @@ const DOSSIER_CAPS = {
   game_max_bytes: 50331648,
   game_path_max_bytes: 1000,
 };
+
+// The grader reads /output as another user, so every staged file must
+// be world-readable (0644) and every directory world-readable and
+// enterable (0755). Copies inherit the repository's read-only modes
+// (0444 files, 0555 dirs), which are readable but not the modes the
+// grader's rule names, so normalise them explicitly.
+function normaliseModes(dir: string): void {
+  for (const entry of readdirSync(dir)) {
+    const p = join(dir, entry);
+    if (statSync(p).isDirectory()) {
+      normaliseModes(p);
+      chmodSync(p, 0o755);
+    } else {
+      chmodSync(p, 0o644);
+    }
+  }
+}
 
 function stageOutput(repoRoot: string, outDir: string): void {
   mkdirSync(outDir, { recursive: true });
@@ -34,6 +51,7 @@ function stageOutput(repoRoot: string, outDir: string): void {
     }
     cpSync(src, join(outDir, folder), { recursive: true });
   }
+  normaliseModes(outDir);
 }
 
 function main(): void {
@@ -43,6 +61,7 @@ function main(): void {
     stageOutput(repoRoot, outDir);
     const dossier = buildDossier(outDir, DOSSIER_CAPS);
     writeFileSync(join(outDir, 'dossier.json'), dossier);
+    chmodSync(join(outDir, 'dossier.json'), 0o644);
     console.log(`Astra Drift staged in ${outDir} — dossier.json ${dossier.length} bytes`);
   } catch (err) {
     if (err instanceof DossierError) {
