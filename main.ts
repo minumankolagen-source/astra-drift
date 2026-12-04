@@ -4,7 +4,7 @@
 // screenshots, and a dossier.json that the bounty scorer reads. The
 // dossier is produced by the kit's vendored buildDossier, so the file
 // the scorer sees is byte-for-byte what that function writes.
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError } from './vendor/makefun-game.ts';
@@ -19,8 +19,14 @@ const DOSSIER_CAPS = {
 };
 
 function stageOutput(repoRoot: string, outDir: string): void {
-  rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
+  // Clear only the entries INSIDE outDir. In the grader, outDir is a
+  // mount point owned by root: removing, renaming or chmodding it fails
+  // with EACCES and the whole run exits 1. It starts empty, so clearing
+  // its entries is all that is ever needed.
+  for (const entry of readdirSync(outDir)) {
+    rmSync(join(outDir, entry), { recursive: true, force: true });
+  }
   for (const folder of ['game', 'screenshots']) {
     const src = join(repoRoot, folder);
     if (!existsSync(src)) {
