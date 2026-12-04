@@ -1,7 +1,7 @@
 // Render: one job — draw everything. The judge sees the game mostly
 // through screenshots, so HUD text is big, labels are on the planets,
 // and the discovery log is always visible.
-import { VIEW, WORLD, SITES } from './config.js';
+import { VIEW, WORLD, SITES, MISSION } from './config.js';
 import { SCREEN_TITLE, SCREEN_PLAY, SCREEN_OVER, SCREEN_WIN, nearestSite } from './world.js';
 
 function bar(ctx, x, y, w, h, frac, color, label, valueText) {
@@ -60,6 +60,12 @@ function drawSite(ctx, s, cam, t) {
   if (s.kind === 'ocean' || s.kind === 'ice') {
     ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.ellipse(x, y, s.radius * 1.25, s.radius * 0.28, -0.3, 0, Math.PI * 2); ctx.stroke();
+  }
+  if (s.kind === 'gas') {
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(x, y, s.radius * 1.3, s.radius * 0.32, -0.25, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(x, y, s.radius * 1.45, s.radius * 0.4, -0.25, 0, Math.PI * 2); ctx.stroke();
   }
   if (s.kind === 'station') {
     ctx.fillStyle = '#e2e8f0';
@@ -137,7 +143,7 @@ function drawHUD(ctx, world) {
   ctx.fillText(`◈ ${world.credits} CR`, 680, 36);
   ctx.fillStyle = '#e2e8f0';
   ctx.font = 'bold 16px system-ui, sans-serif';
-  ctx.fillText(`CARGO ${world.cargo}/5`, 830, 36);
+  ctx.fillText(`CARGO ${world.cargo}/${MISSION.winCargo}`, 830, 36);
   ctx.fillStyle = timeLeft < 60 ? '#f87171' : '#e2e8f0';
   ctx.font = 'bold 20px system-ui, sans-serif';
   ctx.fillText(`⏱ ${mm}:${ss}`, 960, 36);
@@ -151,7 +157,7 @@ function drawHUD(ctx, world) {
   ctx.fillText('📡 DISCOVERY LOG', 982, 92);
   ctx.fillStyle = '#94a3b8';
   ctx.font = '12px system-ui, sans-serif';
-  ctx.fillText(`${world.discovered.size} of 5 sites charted`, 982, 110);
+  ctx.fillText(`${world.discovered.size} of ${MISSION.winCargo} sites charted`, 982, 110);
   ctx.font = '13px system-ui, sans-serif';
   let ly = 132;
   for (let i = 0; i < Math.min(6, world.log.length); i++) {
@@ -179,7 +185,7 @@ function drawHUD(ctx, world) {
   ctx.fillStyle = '#94a3b8';
   ctx.font = '13px system-ui, sans-serif';
   ctx.fillText('WASD / Arrows thrust  •  Click = thrust to cursor  •  E scan  •  P pause  •  R restart', 16, VIEW.height - 8);
-  const goal = world.discovered.size >= 5 ? 'Return to Meridian Station!' : `Chart ${5 - world.discovered.size} more site${5 - world.discovered.size === 1 ? '' : 's'}`;
+  const goal = world.discovered.size >= MISSION.winCargo ? 'Return to Meridian Station!' : `Chart ${MISSION.winCargo - world.discovered.size} more site${MISSION.winCargo - world.discovered.size === 1 ? '' : 's'}`;
   ctx.fillStyle = '#fde68a';
   ctx.font = 'bold 15px system-ui, sans-serif';
   ctx.textAlign = 'right';
@@ -207,7 +213,7 @@ function drawOverlay(ctx, world) {
     ctx.fillText('ASTRA DRIFT', VIEW.width / 2, 210);
     ctx.fillStyle = '#e2e8f0';
     ctx.font = '24px system-ui, sans-serif';
-    ctx.fillText('Chart the Veridia system. Scan 5 sites. Come home.', VIEW.width / 2, 255);
+    ctx.fillText(`Chart the Veridia system. Scan ${MISSION.winCargo} sites. Come home.`, VIEW.width / 2, 255);
     ctx.fillStyle = '#fde68a';
     ctx.font = 'bold 20px system-ui, sans-serif';
     ctx.fillText('SS KESTREL  •  FUEL 100  •  HULL 100  •  5:00 ON THE CLOCK', VIEW.width / 2, 300);
@@ -224,7 +230,7 @@ function drawOverlay(ctx, world) {
     ctx.fillText('MISSION COMPLETE', VIEW.width / 2, 260);
     ctx.fillStyle = '#e2e8f0';
     ctx.font = '22px system-ui, sans-serif';
-    ctx.fillText(`All 5 sites charted — ${world.credits} credits brought home.`, VIEW.width / 2, 310);
+    ctx.fillText(`All ${MISSION.winCargo} sites charted — ${world.credits} credits brought home.`, VIEW.width / 2, 310);
     ctx.fillText(`Time ${Math.floor(world.time / 60)}:${Math.floor(world.time % 60).toString().padStart(2, '0')}   •   Hull ${Math.round(world.hull)}   •   Fuel ${Math.round(world.fuel)}`, VIEW.width / 2, 345);
     ctx.fillStyle = '#fde68a';
     ctx.font = 'bold 20px system-ui, sans-serif';
@@ -235,7 +241,7 @@ function drawOverlay(ctx, world) {
     ctx.fillText('MISSION LOST', VIEW.width / 2, 260);
     ctx.fillStyle = '#e2e8f0';
     ctx.font = '22px system-ui, sans-serif';
-    ctx.fillText(`${world.discovered.size} of 5 sites charted — ${world.credits} credits.`, VIEW.width / 2, 310);
+    ctx.fillText(`${world.discovered.size} of ${MISSION.winCargo} sites charted — ${world.credits} credits.`, VIEW.width / 2, 310);
     ctx.fillStyle = '#fde68a';
     ctx.font = 'bold 20px system-ui, sans-serif';
     ctx.fillText('Press R to try again', VIEW.width / 2, 380);
@@ -294,17 +300,35 @@ export function draw(ctx, world) {
     const x = s.x - cam.x, y = s.y - cam.y;
     if (x > 0 && x < VIEW.width && y > 56 && y < VIEW.height - 52) continue;
     const cx = Math.max(24, Math.min(VIEW.width - 24, x));
-    const cy = Math.max(76, Math.min(VIEW.height - 76, y));
+    const cy = Math.max(76, Math.min(VIEW.height - 104, y));
     const ang = Math.atan2(y - cy, x - cx);
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang);
     ctx.fillStyle = s.color;
     ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-8, -8); ctx.lineTo(-8, 8); ctx.closePath(); ctx.fill();
     ctx.restore();
     ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 12px system-ui, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(s.name, cx, cy + 24);
+    // Keep the label on screen: the arrow may sit at the edge, the text must not.
+    const labelX = Math.max(70, Math.min(VIEW.width - 70, cx));
+    ctx.fillText(s.name, labelX, cy + 24);
     ctx.textAlign = 'left';
   }
   drawShip(ctx, world, cam);
+  // Engine trail: fading dots behind the ship — visible thrust and drift.
+  for (const dot of world.trail) {
+    ctx.globalAlpha = Math.max(0, dot.t / 0.7) * 0.85;
+    ctx.fillStyle = '#fb923c';
+    ctx.beginPath(); ctx.arc(dot.x - cam.x, dot.y - cam.y, 4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // Scan pulse: an expanding ring around the just-scanned site.
+  if (world.scanFx > 0 && world.scanSite) {
+    const s = world.scanSite;
+    const prog = 1 - world.scanFx;
+    ctx.globalAlpha = world.scanFx * 0.9;
+    ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(s.x - cam.x, s.y - cam.y, s.radius + prog * 160, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
   if (world.screen === SCREEN_PLAY) drawHUD(ctx, world);
   if (world.screen !== SCREEN_PLAY) drawOverlay(ctx, world);
   if (world.paused && world.screen === SCREEN_PLAY) {

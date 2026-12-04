@@ -37,11 +37,20 @@ export function stageShot(name, world) {
     return { screen: SCREEN_TITLE, best: 0 };
   }
   world.screen = SCREEN_PLAY;
-  const limitSec = name === 'end' ? 300 : 28;
+  const limitSec = name === 'end' ? 300 : 60;
   let ev = 0;
+  let hero = false;
   for (let i = 0; i < limitSec / STEP; i++) {
     ev = stepWorld(world, STEP, autopilot(world));
     if (ev & (EVENT_OVER | EVENT_WIN)) break;
+    // Hero cover: freeze just after the 4th discovery, while the
+    // DISCOVERED banner is fresh and the green scan pulse is expanding,
+    // so one frame shows ship, planet, pulse, banner, trail and a full log.
+    if (name === 'play' && !hero && world.cargo >= 4 && world.messageT > 1.5) {
+      hero = true;
+      for (let j = 0; j < 12; j++) stepWorld(world, STEP, autopilot(world));
+      break;
+    }
   }
   const over = world.screen === SCREEN_OVER;
   const win = world.screen === SCREEN_WIN;

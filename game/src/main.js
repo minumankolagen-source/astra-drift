@@ -1,5 +1,5 @@
 // Main: one job — the game loop, screens, and ?shot= staging for screenshots.
-import { VIEW, STEP } from './config.js';
+import { VIEW, STEP, MISSION } from './config.js';
 import { createWorld, resetWorld, stepWorld, tryScan, SCREEN_TITLE, SCREEN_PLAY, SCREEN_OVER, SCREEN_WIN } from './world.js';
 import { draw } from './render.js';
 import { createInput, consumeScan, consumeStart, consumeRestart } from './input.js';
@@ -65,7 +65,7 @@ function frame(now) {
     world.screen = SCREEN_PLAY;
   }
   draw(ctx, world);
-  const nearest = world.screen === SCREEN_PLAY ? `Fuel ${Math.round(world.fuel)}, cargo ${world.cargo} of 5.` : world.screen;
+  const nearest = world.screen === SCREEN_PLAY ? `Fuel ${Math.round(world.fuel)}, cargo ${world.cargo} of ${MISSION.winCargo}.` : world.screen;
   if (statusEl) statusEl.textContent = nearest;
   requestAnimationFrame(frame);
 }

@@ -18,7 +18,7 @@ oxygen timer runs out. Keyboard + mouse, offline, no network.
 - **E or Space** — scan the nearest planet/site in range
 - **R** — restart, **P** — pause, **M** — mute
 
-Win: discover all 5 sites and return to Home Station with your cargo.
+Win: discover all 6 sites and return to Home Station with your cargo.
 Lose: fuel hits 0 far from a station, or hull hits 0 on an asteroid.
 
 ## Run locally

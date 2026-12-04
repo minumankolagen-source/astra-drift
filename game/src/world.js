@@ -37,10 +37,16 @@ export function createWorld(seed = 20261204) {
     credits: 0,
     cargo: 0,
     discovered: new Set(),
-    log: [{ t: 0, text: 'Launch from Meridian Station. Scan 5 sites, then come home.' }],
+    log: [
+      { t: 0, text: `Launch from Meridian Station. Scan ${MISSION.winCargo} sites, then come home.` },
+      { t: 0, text: 'Route: Aurelia, Thalassa, Halcyon, Veskar, Lumen, Orpheus.' },
+    ],
     scanCooldown: 0,
     invuln: 0,
     thrustFx: 0,
+    scanFx: 0,
+    scanSite: null,
+    trail: [],
     message: '',
     messageT: 0,
     paused: false,
@@ -88,10 +94,12 @@ export function tryScan(world) {
   world.cargo += 1;
   world.credits += site.amount;
   world.fuel = Math.min(100, Math.max(0, world.fuel - SHIP.scanFuel + 12));
+  world.scanFx = 1;
+  world.scanSite = site;
   world.log.unshift({ t: world.time, text: `DISCOVERED ${site.name} — ${site.resource} +${site.amount} cr` });
   world.message = `DISCOVERED ${site.name}!  +${site.amount} CR`; world.messageT = 2.5;
   if (world.discovered.size >= MISSION.winCargo) {
-    world.log.unshift({ t: world.time, text: 'All 5 sites charted. Return to Meridian Station!' });
+    world.log.unshift({ t: world.time, text: `All ${MISSION.winCargo} sites charted. Return to Meridian Station!` });
     world.message = 'ALL SITES CHARTED — RETURN HOME'; world.messageT = 3;
   }
   return EVENT_SCAN;
@@ -103,6 +111,11 @@ export function stepWorld(world, dt, input) {
   world.scanCooldown = Math.max(0, world.scanCooldown - dt);
   world.invuln = Math.max(0, world.invuln - dt);
   world.messageT = Math.max(0, world.messageT - dt);
+  world.scanFx = Math.max(0, world.scanFx - dt * 0.7);
+  // Engine trail: fading dots behind the ship, newest last.
+  for (const dot of world.trail) dot.t -= dt;
+  world.trail = world.trail.filter((dot) => dot.t > 0);
+  // (trail lifetime is 0.7s; fade uses that as its denominator in render)
   const p = world.player;
 
   // Thrust: keyboard or mouse-hold toward cursor (in world coords).
@@ -125,6 +138,9 @@ export function stepWorld(world, dt, input) {
     world.fuel = Math.max(0, world.fuel - SHIP.thrustFuelPerSec * dt);
     world.thrustFx = 1;
     p.thrusting = true;
+    const bx = p.x - Math.cos(p.angle) * 18, by = p.y - Math.sin(p.angle) * 18;
+    world.trail.push({ x: bx, y: by, t: 0.7 });
+    if (world.trail.length > 56) world.trail.shift();
   } else {
     p.thrusting = false;
     world.thrustFx = Math.max(0, world.thrustFx - dt * 4);
