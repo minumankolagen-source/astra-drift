@@ -1,8 +1,9 @@
 // Render: one job — draw everything. The judge sees the game mostly
 // through screenshots, so HUD text is big, labels are on the planets,
 // and the discovery log is always visible.
-import { VIEW, WORLD, SITES, MISSION } from './config.js';
+import { VIEW, WORLD, SITES, MISSION, NEBULAE } from './config.js';
 import { SCREEN_TITLE, SCREEN_PLAY, SCREEN_OVER, SCREEN_WIN, nearestSite } from './world.js';
+import { drawMinimap, MINIMAP_RECT } from './minimap.js';
 
 function bar(ctx, x, y, w, h, frac, color, label, valueText) {
   ctx.fillStyle = 'rgba(2,6,23,0.72)';
@@ -46,6 +47,17 @@ function drawSite(ctx, s, cam, t) {
   g.addColorStop(1, 'transparent');
   ctx.fillStyle = g;
   ctx.beginPath(); ctx.arc(x, y, s.radius * 2.1, 0, Math.PI * 2); ctx.fill();
+  // Gas-giant ring, back half: full ellipse band, planet drawn over it.
+  if (s.kind === 'gas') {
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(-0.25);
+    ctx.fillStyle = 'rgba(244,114,182,0.38)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, s.radius * 1.9, s.radius * 0.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, s.radius * 1.45, s.radius * 0.36, 0, 0, Math.PI * 2);
+    ctx.fill('evenodd');
+    ctx.restore();
+  }
   // Body
   const body = ctx.createRadialGradient(x - s.radius * 0.35, y - s.radius * 0.35, s.radius * 0.1, x, y, s.radius);
   body.addColorStop(0, '#ffffff');
@@ -53,6 +65,10 @@ function drawSite(ctx, s, cam, t) {
   body.addColorStop(1, '#0f172a');
   ctx.fillStyle = body;
   ctx.beginPath(); ctx.arc(x, y, s.radius, 0, Math.PI * 2); ctx.fill();
+  // Atmosphere rim
+  ctx.strokeStyle = s.color; ctx.globalAlpha = 0.55; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(x, y, s.radius + 1.5, 0, Math.PI * 2); ctx.stroke();
+  ctx.globalAlpha = 1;
   // Surface marks
   ctx.fillStyle = 'rgba(2,6,23,0.35)';
   ctx.beginPath(); ctx.arc(x - s.radius * 0.3, y + s.radius * 0.2, s.radius * 0.22, 0, Math.PI * 2); ctx.fill();
@@ -62,10 +78,13 @@ function drawSite(ctx, s, cam, t) {
     ctx.beginPath(); ctx.ellipse(x, y, s.radius * 1.25, s.radius * 0.28, -0.3, 0, Math.PI * 2); ctx.stroke();
   }
   if (s.kind === 'gas') {
-    ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.ellipse(x, y, s.radius * 1.3, s.radius * 0.32, -0.25, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(x, y, s.radius * 1.45, s.radius * 0.4, -0.25, 0, Math.PI * 2); ctx.stroke();
+    // Ring, front half: a thick arc crossing in front of the planet.
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(-0.25);
+    ctx.strokeStyle = 'rgba(244,114,182,0.55)';
+    ctx.lineWidth = s.radius * 0.16;
+    ctx.beginPath(); ctx.ellipse(0, 0, s.radius * 1.68, s.radius * 0.43, 0, 0, Math.PI); ctx.stroke();
+    ctx.restore();
   }
   if (s.kind === 'station') {
     ctx.fillStyle = '#e2e8f0';
@@ -124,7 +143,7 @@ function drawShip(ctx, world, cam) {
   ctx.textAlign = 'left';
 }
 
-function drawHUD(ctx, world) {
+function drawHUD(ctx, world, cam) {
   // Top bar
   ctx.fillStyle = 'rgba(2,6,23,0.82)';
   ctx.fillRect(0, 0, VIEW.width, 56);
@@ -170,6 +189,9 @@ function drawHUD(ctx, world) {
   ctx.fillStyle = '#64748b';
   ctx.font = '12px system-ui, sans-serif';
   ctx.fillText('Scan a planet with [E] when close.', 982, 268);
+
+  // Minimap — bottom-left, above the bottom bar.
+  drawMinimap(ctx, world, cam);
 
   // Bottom bar: objective + nearest + controls.
   ctx.fillStyle = 'rgba(2,6,23,0.82)';
@@ -255,20 +277,19 @@ export function draw(ctx, world) {
   ctx.fillStyle = '#04061a';
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
   const cam = cameraFor(world);
-  // Nebulae
-  const neb = [['#7c3aed', 300, 300], ['#0ea5e9', 2100, 400], ['#db2777', 1500, 1600]];
-  for (const [c, nx, ny] of neb) {
-    const g = ctx.createRadialGradient(nx - cam.x, ny - cam.y, 10, nx - cam.x, ny - cam.y, 420);
+  // Nebulae (fixed in world space, from config)
+  for (const [c, nx, ny, nr] of NEBULAE) {
+    const g = ctx.createRadialGradient(nx - cam.x, ny - cam.y, 10, nx - cam.x, ny - cam.y, nr);
     g.addColorStop(0, c + '2e');
     g.addColorStop(1, 'transparent');
     ctx.fillStyle = g;
-    ctx.fillRect(nx - cam.x - 420, ny - cam.y - 420, 840, 840);
+    ctx.fillRect(nx - cam.x - nr, ny - cam.y - nr, nr * 2, nr * 2);
   }
-  // Stars
+  // Stars — two parallax layers, wrapped so the field never runs out.
   for (const s of world.stars) {
-    const x = s.x - cam.x, y = s.y - cam.y;
-    if (x < -4 || x > VIEW.width + 4 || y < -4 || y > VIEW.height + 4) continue;
-    ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 2 + s.tw);
+    const x = (((s.x - cam.x * s.par) % (VIEW.width + 40)) + VIEW.width + 40) % (VIEW.width + 40) - 20;
+    const y = (((s.y - cam.y * s.par) % (VIEW.height + 40)) + VIEW.height + 40) % (VIEW.height + 40) - 20;
+    ctx.globalAlpha = (0.5 + 0.5 * Math.sin(t * 2 + s.tw)) * s.dim;
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(x, y, s.r, s.r);
   }
@@ -279,10 +300,10 @@ export function draw(ctx, world) {
     for (const s of world.sites) drawSite(ctx, s, cam, t);
   }
   // Asteroids
-  ctx.fillStyle = '#64748b';
   for (const a of world.asteroids) {
     const x = a.x - cam.x, y = a.y - cam.y;
     if (x < -40 || x > VIEW.width + 40 || y < -40 || y > VIEW.height + 40) continue;
+    ctx.fillStyle = a.shade || '#64748b';
     ctx.save(); ctx.translate(x, y); ctx.rotate(a.rot);
     ctx.beginPath();
     for (let i = 0; i < 7; i++) {
@@ -295,12 +316,20 @@ export function draw(ctx, world) {
     ctx.restore();
   }
   // Off-screen arrows to unscanned sites
+  const leftSlots = [];
   for (const s of world.sites) {
     if (s.found || s.id === 'home') continue;
     const x = s.x - cam.x, y = s.y - cam.y;
     if (x > 0 && x < VIEW.width && y > 56 && y < VIEW.height - 52) continue;
     const cx = Math.max(24, Math.min(VIEW.width - 24, x));
-    const cy = Math.max(76, Math.min(VIEW.height - 104, y));
+    let cy = Math.max(76, Math.min(VIEW.height - 104, y));
+    // Keep arrows (and their labels) out of the minimap's corner, and
+    // stack them so two arrows never share one spot and label.
+    if (cx < MINIMAP_RECT.x + MINIMAP_RECT.w + 24) {
+      cy = MINIMAP_RECT.y - 36;
+      while (leftSlots.some((used) => Math.abs(used - cy) < 28)) cy -= 30;
+      leftSlots.push(cy);
+    }
     const ang = Math.atan2(y - cy, x - cx);
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang);
     ctx.fillStyle = s.color;
@@ -329,7 +358,7 @@ export function draw(ctx, world) {
     ctx.beginPath(); ctx.arc(s.x - cam.x, s.y - cam.y, s.radius + prog * 160, 0, Math.PI * 2); ctx.stroke();
     ctx.globalAlpha = 1;
   }
-  if (world.screen === SCREEN_PLAY) drawHUD(ctx, world);
+  if (world.screen === SCREEN_PLAY) drawHUD(ctx, world, cam);
   if (world.screen !== SCREEN_PLAY) drawOverlay(ctx, world);
   if (world.paused && world.screen === SCREEN_PLAY) {
     ctx.fillStyle = 'rgba(2,6,23,0.6)';

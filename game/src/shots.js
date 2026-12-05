@@ -36,6 +36,20 @@ export function stageShot(name, world) {
     world.time += 5;
     return { screen: SCREEN_TITLE, best: 0 };
   }
+  if (name === 'mid') {
+    // Approaching the ringed gas giant: freeze just before the Halcyon
+    // scan, ship mid-frame with its engine trail, minimap + route line
+    // visible, two sites already charted in the log.
+    world.screen = SCREEN_PLAY;
+    const halcyon = world.sites.find((s) => s.id === 'halcyon');
+    for (let i = 0; i < 60 / STEP; i++) {
+      const ev = stepWorld(world, STEP, autopilot(world));
+      if (ev & (EVENT_OVER | EVENT_WIN)) break;
+      const d = Math.hypot(halcyon.x - world.player.x, halcyon.y - world.player.y) - halcyon.radius;
+      if (world.cargo >= 2 && d < 260) break;
+    }
+    return { screen: world.screen === SCREEN_OVER ? SCREEN_OVER : SCREEN_PLAY, best: world.credits };
+  }
   world.screen = SCREEN_PLAY;
   const limitSec = name === 'end' ? 300 : 60;
   let ev = 0;

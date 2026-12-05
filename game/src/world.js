@@ -15,8 +15,18 @@ export function createWorld(seed = 20261204) {
   const rng = mulberry32(seed);
   const stars = [];
   for (let i = 0; i < STAR_COUNT; i++) {
-    stars.push({ x: rng() * WORLD.width, y: rng() * WORLD.height, r: 0.6 + rng() * 1.8, tw: rng() * Math.PI * 2 });
+    // Two parallax layers: far stars drift slowly and look dim/small,
+    // near stars drift faster and look bright/big.
+    const layer = rng() < 0.55 ? 0 : 1;
+    stars.push({
+      x: rng() * WORLD.width, y: rng() * WORLD.height,
+      r: layer === 0 ? 0.6 + rng() * 0.8 : 1.2 + rng() * 1.3,
+      tw: rng() * Math.PI * 2,
+      par: layer === 0 ? 0.25 : 0.55,
+      dim: layer === 0 ? 0.55 : 1,
+    });
   }
+  const SHADES = ['#475569', '#64748b', '#7c8aa0', '#3f4c63'];
   const asteroids = [];
   for (let i = 0; i < ASTEROID_COUNT; i++) {
     let x, y, ok = false;
@@ -25,7 +35,7 @@ export function createWorld(seed = 20261204) {
       y = 200 + rng() * (WORLD.height - 400);
       ok = SITES.every((s) => Math.hypot(s.x - x, s.y - y) > s.radius + 120);
     }
-    asteroids.push({ x, y, vx: (rng() - 0.5) * 24, vy: (rng() - 0.5) * 24, r: 12 + rng() * 18, rot: rng() * Math.PI * 2, vr: (rng() - 0.5) * 0.4 });
+    asteroids.push({ x, y, vx: (rng() - 0.5) * 24, vy: (rng() - 0.5) * 24, r: 10 + rng() * 24, rot: rng() * Math.PI * 2, vr: (rng() - 0.5) * 0.4, shade: SHADES[i % SHADES.length] });
   }
   const world = {
     seed, rng, stars, asteroids,

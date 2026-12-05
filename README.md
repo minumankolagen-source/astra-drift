@@ -30,6 +30,7 @@ node serve.ts
 
 ## Screenshots
 
-`?shot=start` title screen, `?shot=play` mid-flight, `?shot=end`
-mission complete. Screenshots in `screenshots/` are real renders of
-the game's own code.
+`?shot=start` title screen, `?shot=play` mid-flight, `?shot=mid`
+approach to ringed Halcyon, `?shot=end` mission complete. Screenshots
+in `screenshots/` are real renders of the game's own code. The HUD has
+a live minimap (bottom-left) with a route line to the next site.

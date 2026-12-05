@@ -33,5 +33,13 @@ export const SITES = [
   { id: 'orpheus', name: 'ORPHEUS RUIN', kind: 'ruin', x: 1150, y: 2350, radius: 54, color: '#c084fc', resource: 'ANCIENT RELIC', amount: 300, blurb: 'A silent ruin, older than us' },
 ];
 
-export const ASTEROID_COUNT = 14;
+export const ASTEROID_COUNT = 26;
 export const STAR_COUNT = 240;
+
+// Fixed nebulae in world space: [color, x, y, radius].
+export const NEBULAE = [
+  ['#7c3aed', 300, 300, 420],
+  ['#0ea5e9', 2100, 400, 460],
+  ['#db2777', 1500, 1600, 420],
+  ['#059669', 3300, 2300, 480],
+];
